@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HIDE_CONTROLS_MS, YT_PASS_MS, ZoomableVideo } from '../ZoomableVideo'
+import { HIDE_CONTROLS_MS, YT_MENU_MS, YT_PASS_MS, ZoomableVideo } from '../ZoomableVideo'
 
 describe('動画の右上のボタン', () => {
   beforeEach(() => vi.useFakeTimers())
@@ -86,6 +86,50 @@ describe('動画の右上のボタン', () => {
     expect(layer()).toHaveAttribute('data-pass', 'bottom')
     act(() => vi.advanceTimersByTime(YT_PASS_MS + 10))
     expect(layer()).not.toHaveAttribute('data-pass')
+  })
+
+  it('YouTube のボタンを押したら、しばらく面を全部どける（設定のメニューの項目を押せるように）。押すたびに数え直す', () => {
+    const onTap = vi.fn()
+    render(
+      <ZoomableVideo iframe onTap={onTap}>
+        <iframe title="yt" />
+      </ZoomableVideo>,
+    )
+    const layer = () => screen.queryByTestId('gesture-layer')
+    const pressYouTube = () => {
+      // YouTube の中を押すと、iframe にフォーカスが移る
+      act(() => (screen.getByTitle('yt') as HTMLIFrameElement).focus())
+      act(() => vi.advanceTimersByTime(600))
+    }
+    // 動画を 1 回タップ（再生・一時停止）→ 上と下の帯だけがあく
+    fireEvent.pointerDown(layer()!, { pointerId: 1, pointerType: 'touch', clientX: 50, clientY: 50 })
+    fireEvent.pointerUp(layer()!, { pointerId: 1, pointerType: 'touch', clientX: 50, clientY: 50 })
+    act(() => vi.advanceTimersByTime(350))
+    expect(layer()).toHaveAttribute('data-pass', 'bottom')
+    // 帯の中の YouTube のボタン（歯車）を押す → 面が全部どく
+    pressYouTube()
+    expect(layer()).not.toBeInTheDocument()
+    // メニューの項目を押す（YouTube の中）→ 数え直す。こちらの「タップで再生・一時停止」は呼ばれない
+    act(() => vi.advanceTimersByTime(YT_MENU_MS - 1000))
+    pressYouTube()
+    act(() => vi.advanceTimersByTime(YT_MENU_MS - 1000))
+    expect(layer()).not.toBeInTheDocument()
+    expect(onTap).toHaveBeenCalledTimes(1)
+    // さわらなくなったら、面が戻る（どこを押しても再生・一時停止に戻る）
+    act(() => vi.advanceTimersByTime(1100))
+    expect(layer()).toBeInTheDocument()
+    expect(layer()).not.toHaveAttribute('data-pass')
+  })
+
+  it('面をどけていないとき（タップの前）に YouTube にフォーカスが移っても、面はどけない', () => {
+    render(
+      <ZoomableVideo iframe onTap={() => {}}>
+        <iframe title="yt" />
+      </ZoomableVideo>,
+    )
+    act(() => (screen.getByTitle('yt') as HTMLIFrameElement).focus())
+    act(() => vi.advanceTimersByTime(600))
+    expect(screen.getByTestId('gesture-layer')).toBeInTheDocument()
   })
 
   it('YouTube: 枠を縦に広げているときは、どける帯を動画の下の端に合わせる（枠の下の端ではなく）', () => {
