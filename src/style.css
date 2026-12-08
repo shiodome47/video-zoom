@@ -17,6 +17,7 @@
   --vz-inset: 0.5rem; /* 枠の右上からボタンまでの間 */
   --vz-icon-size: 1.25rem; /* アイコンの大きさ */
   --vz-pass-band: 3.5rem; /* YouTube でタップしたあと、指を YouTube に通す下の帯の高さ */
+  --vz-pass-band-top: 3.5rem; /* 同じく、上の帯の高さ（字幕・設定のボタンがある）。YouTube のとき、右上のボタンも、このぶん下げる */
   --vz-fade: 300ms; /* ボタンが消える・出るまでの時間 */
 
   position: relative;
@@ -61,8 +62,9 @@
   left: 0;
 }
 
-/* タップの直後は、YouTube のボタンがある下の帯だけ、面をどける */
+/* タップの直後は、YouTube のボタンがある上と下の帯だけ、面をどける */
 .video-zoom .video-zoom__gesture-layer--pass {
+  top: var(--vz-pass-band-top);
   bottom: var(--vz-pass-band);
 }
 

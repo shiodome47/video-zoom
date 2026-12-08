@@ -105,8 +105,31 @@ describe('動画の右上のボタン', () => {
     expect(layer.style.bottom).toBe('calc(110px + var(--vz-pass-band))')
     // 動画の下の空いているところは、もう 1 枚の面で覆ったまま（そこでのピンチでページが拡大されないように）
     expect(screen.getByTestId('gesture-layer-below').style.height).toBe('110px')
+    // 上も同じ: 動画の上の端の帯（字幕・設定のボタン）をどけて、その上の空いているところは覆ったまま
+    expect(layer.style.top).toBe('calc(110px + var(--vz-pass-band-top))')
+    expect(screen.getByTestId('gesture-layer-above').style.height).toBe('110px')
+    // 右上のボタンは、動画の上の端から、YouTube のボタンの帯のぶんだけ下
+    expect(screen.getByTestId('zoom-controls').style.top).toBe('calc(110px + var(--vz-pass-band-top) + var(--vz-inset))')
     act(() => vi.advanceTimersByTime(YT_PASS_MS + 10))
     expect(screen.queryByTestId('gesture-layer-below')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('gesture-layer-above')).not.toBeInTheDocument()
     expect(layer.style.bottom).toBe('')
+    expect(layer.style.top).toBe('')
+  })
+
+  it('右上のボタンは、YouTube のときだけ下げる（YouTube が右上に出す字幕・設定のボタンに重ならないように）', () => {
+    const { unmount } = render(
+      <ZoomableVideo iframe>
+        <iframe title="yt" />
+      </ZoomableVideo>,
+    )
+    expect(screen.getByTestId('zoom-controls').style.top).toBe('calc(0px + var(--vz-pass-band-top) + var(--vz-inset))')
+    unmount()
+    render(
+      <ZoomableVideo>
+        <video />
+      </ZoomableVideo>,
+    )
+    expect(screen.getByTestId('zoom-controls').style.top).toBe('')
   })
 })

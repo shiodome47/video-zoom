@@ -344,13 +344,17 @@ export function ZoomableVideo({
       </div>
 
       {/* YouTube: 動画全体を透明な面で覆って、ピンチ・ドラッグ・タップを受ける。
-          タップの直後は、YouTube のボタンがある下の帯だけをどける（全体をどけると、そのあいだのピンチで
-          iPhone ではアプリ全体が拡大されてしまうため）。
-          枠を縦に広げているときは、動画の下が空くので、帯を動画の下の端に合わせ、その下はもう 1 枚の面で覆う */}
+          タップの直後は、YouTube のボタンがある上と下の帯だけをどける（全体をどけると、そのあいだのピンチで
+          iPhone ではアプリ全体が拡大されてしまうため）。上の帯には、幅のせまいときの字幕・設定のボタンがある。
+          枠を縦に広げているときは、動画の上と下が空くので、帯を動画の端に合わせ、その外はもう 1 枚ずつの面で覆う */}
       {iframe && (
         <div
           className={cn('video-zoom__gesture-layer', passing && 'video-zoom__gesture-layer--pass')}
-          style={passing && passGap > 0 ? { bottom: `calc(${passGap}px + var(--vz-pass-band))` } : undefined}
+          style={
+            passing && passGap > 0
+              ? { top: `calc(${passGap}px + var(--vz-pass-band-top))`, bottom: `calc(${passGap}px + var(--vz-pass-band))` }
+              : undefined
+          }
           data-testid="gesture-layer"
           data-pass={passing ? 'bottom' : undefined}
         />
@@ -362,10 +366,19 @@ export function ZoomableVideo({
           data-testid="gesture-layer-below"
         />
       )}
+      {iframe && passing && passGap > 0 && (
+        <div
+          className="video-zoom__gesture-layer"
+          style={{ bottom: 'auto', height: passGap }}
+          data-testid="gesture-layer-above"
+        />
+      )}
 
-      {/* 拡大のボタン（右上） */}
+      {/* 拡大のボタン（右上）。YouTube のときは、YouTube が動画の右上に出すボタン（字幕・設定など）に
+          重ならないよう、動画の上の端から、その帯のぶんだけ下げる */}
       <div
         className={cn('video-zoom__controls', !controlsVisible && 'video-zoom__controls--hidden')}
+        style={iframe ? { top: `calc(${passGap}px + var(--vz-pass-band-top) + var(--vz-inset))` } : undefined}
         onPointerDown={(e) => e.stopPropagation()}
         onFocusCapture={showControls}
         data-testid="zoom-controls"
