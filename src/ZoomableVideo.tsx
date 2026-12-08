@@ -42,6 +42,12 @@ const DOUBLE_TAP_SCALE = 2.5
 const STEP = 1.5
 /** YouTube でタップしたあと、YouTube のボタンを触れるよう透明な面をどけておく時間（ミリ秒） */
 export const YT_PASS_MS = 3000
+/**
+ * YouTube のボタンを押したあと、透明な面を全部どけておく時間（ミリ秒）。
+ * 設定（歯車）のメニューは、動画のまん中に出る。面があると、メニューの項目を押しても、こちらの「タップで再生・一時停止」が
+ * 先に受け取ってしまい、再生速度などを選べない。YouTube を押すたびに、ここからまた数え直す
+ */
+export const YT_MENU_MS = 6000
 /** 触らなくなってから右上のボタンを隠すまで（ミリ秒） */
 export const HIDE_CONTROLS_MS = 2500
 
@@ -86,11 +92,20 @@ export function ZoomableVideo({
   /** 動画の下の端から、枠の下の端までの間（px）。枠を縦に広げているとき、等倍の動画は枠のまん中に出るので、下が空く */
   const [passGap, setPassGap] = useState(0)
   const measureGapRef = useRef<() => void>(() => {})
-  const openPass = useCallback(() => {
+  /** YouTube のボタンを押したあと: 帯だけでなく、面を全部どけている間（メニューの項目を押せるように） */
+  const [passAll, setPassAll] = useState(false)
+  const openPass = useCallback((all = false) => {
     measureGapRef.current()
     setPassThrough(true)
+    setPassAll(all)
     clearTimeout(passTimer.current)
-    passTimer.current = setTimeout(() => setPassThrough(false), YT_PASS_MS)
+    passTimer.current = setTimeout(
+      () => {
+        setPassThrough(false)
+        setPassAll(false)
+      },
+      all ? YT_MENU_MS : YT_PASS_MS,
+    )
   }, [])
   useEffect(() => () => clearTimeout(passTimer.current), [])
   const moved = useRef(false)
@@ -149,8 +164,9 @@ export function ZoomableVideo({
       const active = document.activeElement
       if (!el || !(active instanceof HTMLIFrameElement) || !el.contains(active)) return
       showControls()
-      // YouTube のボタンを触っている間は、透明な面をどけたままにする
-      if (passTimerActive.current) openPass()
+      // YouTube のボタンを押した: 面を全部どける（設定のメニューは動画のまん中に出るので、帯だけでは項目を押せない）。
+      // YouTube を押すたびに、数え直す
+      if (passTimerActive.current) openPass(true)
       // 全画面の間はフォーカスを動かさない（YouTube の全画面の操作をじゃましない）
       if (!document.fullscreenElement) el.focus({ preventScroll: true })
     }
@@ -347,7 +363,8 @@ export function ZoomableVideo({
           タップの直後は、YouTube のボタンがある上と下の帯だけをどける（全体をどけると、そのあいだのピンチで
           iPhone ではアプリ全体が拡大されてしまうため）。上の帯には、幅のせまいときの字幕・設定のボタンがある。
           枠を縦に広げているときは、動画の上と下が空くので、帯を動画の端に合わせ、その外はもう 1 枚ずつの面で覆う */}
-      {iframe && (
+      {/* 帯の中の YouTube のボタンを押したあとは、しばらく面を全部どける（passAll） */}
+      {iframe && !(passing && passAll) && (
         <div
           className={cn('video-zoom__gesture-layer', passing && 'video-zoom__gesture-layer--pass')}
           style={
@@ -359,14 +376,14 @@ export function ZoomableVideo({
           data-pass={passing ? 'bottom' : undefined}
         />
       )}
-      {iframe && passing && passGap > 0 && (
+      {iframe && passing && !passAll && passGap > 0 && (
         <div
           className="video-zoom__gesture-layer"
           style={{ top: 'auto', height: passGap }}
           data-testid="gesture-layer-below"
         />
       )}
-      {iframe && passing && passGap > 0 && (
+      {iframe && passing && !passAll && passGap > 0 && (
         <div
           className="video-zoom__gesture-layer"
           style={{ bottom: 'auto', height: passGap }}
