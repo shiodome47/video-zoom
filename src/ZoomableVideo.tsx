@@ -113,12 +113,20 @@ export function ZoomableVideo({
   const frame: VideoFrame = expandable ? frameProp : 'normal'
   const frameBottom = FRAME_BOTTOM[frame]
 
+  /**
+   * expandable は、あとから変わることがある（使う側が、動画を作り直さずに、ふつうの表示と画面いっぱいの表示を切り替えるとき）。
+   * 枠の大きさが変わったときの見張りなどは、はじめに作ったものを使い続けるので、いまの値は ref から読む
+   */
+  const expandableRef = useRef(expandable)
+  expandableRef.current = expandable
+
   /** 枠の大きさと、中身（動画）の大きさ。枠を縦に広げているときも、動画は 16:9 のまま */
   const size = () => {
     const r = frameRef.current?.getBoundingClientRect()
     const w = r?.width ?? 0
     const h = r?.height ?? 0
-    return { w, h, cw: w, ch: expandable ? Math.min(h, (w * 9) / 16) : h, left: r?.left ?? 0, top: r?.top ?? 0 }
+    const ch = expandableRef.current ? Math.min(h, (w * 9) / 16) : h
+    return { w, h, cw: w, ch, left: r?.left ?? 0, top: r?.top ?? 0 }
   }
   const fit = (z: ZoomState) => {
     const { w, h, cw, ch } = size()
@@ -209,6 +217,12 @@ export function ZoomableVideo({
     window.addEventListener('orientationchange', measure)
     return () => window.removeEventListener('orientationchange', measure)
   }, [frameBottom])
+
+  // expandable が変わったら、中身の大きさが変わるので、位置を直す（枠の大きさは変わらないこともある）
+  useEffect(() => {
+    setZoom((z) => fit(z))
+    measureGapRef.current()
+  }, [expandable])
 
   // 枠の大きさが変わったら（広げた・画面を回した）、はみ出さないように位置を直す
   useEffect(() => {
